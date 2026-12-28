@@ -1,4 +1,7 @@
+import { ITEMS } from './items.ts'
+
 const GAME_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'])
+const ITEM_KEYS = new Set(ITEMS.map((i) => i.code))
 
 /** 키보드 상태. 프레임마다 endFrame()으로 '방금 눌림/뗌'을 비운다. */
 export class Keys {
@@ -10,6 +13,8 @@ export class Keys {
   attach(target: Window): () => void {
     const onDown = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return
+      // ⌘S, Ctrl+D 같은 브라우저 단축키를 아이템 키로 잘못 받지 않는다
+      if (ITEM_KEYS.has(e.code) && (e.metaKey || e.ctrlKey || e.altKey)) return
       if (GAME_KEYS.has(e.code)) e.preventDefault()
       if (!this.down.has(e.code)) this.pressed.set(e.code, (this.pressed.get(e.code) ?? 0) + 1)
       this.down.add(e.code)

@@ -10,7 +10,7 @@ export function EndingScreen({ run, onTitle }: { run: StoryRun; onTitle: () => v
   return (
     <div className="screen backdrop ending">
       <div>
-        <h1 className="outlined">돌팔매 정상회담 우승</h1>
+        <h1 className="outlined">정상전쟁 우승</h1>
         <div className="ending-hero">
           <LeaderSprite id={me.id} scale={6} label={`${me.country} ${me.name}`} />
         </div>

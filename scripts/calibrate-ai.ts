@@ -2,7 +2,7 @@
 // 실행: node --experimental-strip-types scripts/calibrate-ai.ts
 import { DIFFICULTIES } from '../src/data/difficulty.ts'
 import { addAimError, newAiMemory, solveShot } from '../src/game/ai.ts'
-import { BASE_HP } from '../src/game/constants.ts'
+import { BASE_HP, WIND_MAX } from '../src/game/constants.ts'
 import { type FighterState, resolveShot, trace } from '../src/game/physics.ts'
 import { mulberry32, randInt } from '../src/game/rng.ts'
 import { generateMap, Terrain } from '../src/game/terrain.ts'
@@ -16,7 +16,7 @@ const profiles = DIFFICULTIES.filter((d) => d.id !== 'hell')
   const map = generateMap(1234)
   const terrain = new Terrain(map.heights)
   const fighters: FighterState[] = map.spawns.map((x) => ({ x, y: terrain.groundAt(x, 0) ?? 0, hp: BASE_HP, alive: true }))
-  const input = { slot: 0 as const, x: fighters[0].x, y: fighters[0].y, facing: 1 as const, angle: 47, power: 63.5, wind: -4 }
+  const input = { slot: 0 as const, x: fighters[0].x, y: fighters[0].y, facing: 1 as const, angle: 47, power: 63.5, wind: -4, item: null, second: false }
   const a = resolveShot(terrain, fighters, input)
   const b = resolveShot(terrain, fighters, input)
   const same = JSON.stringify(a) === JSON.stringify(b)
@@ -36,13 +36,13 @@ for (let m = 0; m < MATCHES; m++) {
   const fighters: FighterState[] = map.spawns.map((x) => ({ x, y: terrain.groundAt(x, 0) ?? 0, hp: 9999, alive: true }))
   const memories = new Map(profiles.map((p) => [p.id, newAiMemory()]))
   for (let t = 0; t < TURNS; t++) {
-    const wind = randInt(rand, -10, 10)
+    const wind = randInt(rand, -WIND_MAX, WIND_MAX)
     const t0 = performance.now()
     const best = solveShot(terrain, fighters, 0, 1, wind)
     solveMs += performance.now() - t0
     solves++
     const shoot = (angle: number, power: number, facing: 1 | -1) =>
-      resolveShot(terrain, fighters, { slot: 0, x: fighters[0].x, y: fighters[0].y, facing, angle, power, wind })
+      resolveShot(terrain, fighters, { slot: 0, x: fighters[0].x, y: fighters[0].y, facing, angle, power, wind, item: null, second: false })
     const exact = shoot(best.angle, best.power, best.facing)
     perfect.dmg += exact.hits.filter((h) => h.slot === 1).reduce((s, h) => s + h.amount, 0)
     perfect.shots++

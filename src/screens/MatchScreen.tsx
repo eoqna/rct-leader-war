@@ -1,12 +1,13 @@
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { getLeader } from '../data/leaders.ts'
-import { H, W, WIND_MAX } from '../game/constants.ts'
+import { COLLAPSE_EVERY, H, NAME_TAG_Y, W, WIND_MAX } from '../game/constants.ts'
 import { Keys } from '../game/input.ts'
+import { ITEMS, type ItemId } from '../game/items.ts'
 import type { HudFighter, HudState, Match } from '../game/match.ts'
 import type { Slot } from '../game/physics.ts'
 import { Renderer } from '../game/renderer.ts'
 import { isMuted, setMuted } from '../game/sound.ts'
-import { FlagIcon } from '../ui/PixelArt.tsx'
+import { FlagIcon, ItemIcon } from '../ui/PixelArt.tsx'
 import { PixelButton } from '../ui/PixelButton.tsx'
 import { SpikyBubble } from '../ui/SpikyBubble.tsx'
 
@@ -95,7 +96,7 @@ export function MatchScreen({ match, caption, pausable, result, onFinish, quitLa
         if (!el) return
         const visible = f.y < H + 2
         el.style.visibility = visible ? 'visible' : 'hidden'
-        const top = f.alive ? f.y - 30 : f.y - 18
+        const top = f.y - (f.alive ? NAME_TAG_Y : 18)
         el.style.transform = `translate(${Math.round(f.x * SCALE)}px, ${Math.round(top * SCALE)}px) translate(-50%, -100%)`
       })
 
@@ -159,6 +160,11 @@ export function MatchScreen({ match, caption, pausable, result, onFinish, quitLa
           <kbd>↓</kbd> 각도
         </span>
         <span>
+          <kbd>A</kbd>
+          <kbd>S</kbd>
+          <kbd>D</kbd> 아이템
+        </span>
+        <span>
           <kbd>스페이스</kbd> 누르고 있다가 떼면 던지기
         </span>
       </>
@@ -174,9 +180,10 @@ export function MatchScreen({ match, caption, pausable, result, onFinish, quitLa
           <div
             key={i}
             ref={i === 0 ? tag0 : tag1}
-            className={`name-tag${i === hud.localSlot ? ' me' : ''}`}
+            className={`name-tag${i === hud.localSlot ? ' me' : ''}${f.inDanger ? ' danger' : ''}`}
             aria-hidden="true"
           >
+            {f.item && <ItemIcon id={f.item} />}
             {f.name}
           </div>
         ))}
@@ -186,14 +193,19 @@ export function MatchScreen({ match, caption, pausable, result, onFinish, quitLa
           side="left"
           isMe={hud.localSlot === 0}
           lit={(hud.phase === 'aim' && hud.active === 0) || speaker === 0}
+          showItems={hud.phase !== 'intro'}
         />
         <Placard
           f={hud.fighters[1]}
           side="right"
           isMe={hud.localSlot === 1}
           lit={(hud.phase === 'aim' && hud.active === 1) || speaker === 1}
+          showItems={hud.phase !== 'intro'}
         />
         <WindPanel wind={hud.wind} hidden={hud.hideWindNumber} intro={hud.phase === 'intro'} />
+        {(hud.phase === 'aim' || hud.phase === 'flight' || hud.phase === 'settle') && hud.collapseIn !== null && (
+          <CollapseChip turns={hud.collapseIn} last={hud.collapseLast} flee={mine && active.inDanger} />
+        )}
 
         {speaker !== null && anchor && (
           <SpikyBubble
@@ -208,6 +220,12 @@ export function MatchScreen({ match, caption, pausable, result, onFinish, quitLa
         {hud.turnBanner && (
           <p className="banner outlined" role="status">
             {hud.activeIsMine ? '내 차례!' : `${active.name} 차례`}
+          </p>
+        )}
+
+        {hud.notice && (
+          <p className="notice outlined" role="status">
+            {hud.notice}
           </p>
         )}
 
@@ -264,7 +282,19 @@ export function MatchScreen({ match, caption, pausable, result, onFinish, quitLa
   )
 }
 
-function Placard({ f, side, isMe, lit }: { f: HudFighter; side: 'left' | 'right'; isMe: boolean; lit: boolean }) {
+function Placard({
+  f,
+  side,
+  isMe,
+  lit,
+  showItems,
+}: {
+  f: HudFighter
+  side: 'left' | 'right'
+  isMe: boolean
+  lit: boolean
+  showItems: boolean
+}) {
   const ratio = Math.max(0, f.shownHp / f.maxHp)
   const level = ratio > 0.5 ? '' : ratio > 0.25 ? ' mid' : ' low'
   return (
@@ -285,8 +315,37 @@ function Placard({ f, side, isMe, lit }: { f: HudFighter; side: 'left' | 'right'
           {f.shownHp} / {f.maxHp}
         </span>
       </div>
+      {showItems && (
+        <div className="mini-items" role="img" aria-label={itemsLabel(f)}>
+          {ITEMS.map((item) => (
+            <span key={item.id} className={`mini-item ${itemState(f, item.id)}`}>
+              <ItemIcon id={item.id} />
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   )
+}
+
+function itemState(f: HudFighter, id: ItemId): 'used' | 'armed' | 'ready' {
+  // 고른 아이템은 던지는 동안에도 켜 두고, 턴이 바뀌면 쓴 것으로 표시한다
+  if (f.item === id) return 'armed'
+  return f.used.includes(id) ? 'used' : 'ready'
+}
+
+function itemsLabel(f: HudFighter): string {
+  const left = ITEMS.filter((item) => !f.used.includes(item.id)).map((item) => item.name)
+  return `${f.name}의 남은 아이템: ${left.length > 0 ? left.join(', ') : '없음'}`
+}
+
+function CollapseChip({ turns, last, flee }: { turns: number; last: boolean; flee: boolean }) {
+  let text = `섬 붕괴까지 ${turns}턴`
+  if (last) text = turns === 1 ? '마지막 턴! 끝나면 섬이 모두 사라져요' : '다음 턴이 끝나면 섬이 모두 사라져요'
+  else if (flee) text = '이번 차례에 섬 안쪽으로 피하세요!'
+  else if (turns === 1) text = '이번 턴이 끝나면 섬 끝이 무너져요'
+  else if (turns <= COLLAPSE_EVERY) text = '다음 턴이 끝나면 섬 끝이 무너져요'
+  return <p className={`collapse-chip${turns <= COLLAPSE_EVERY ? ' warn' : ''}`}>{text}</p>
 }
 
 function WindPanel({ wind, hidden, intro }: { wind: number; hidden: boolean; intro: boolean }) {
@@ -370,6 +429,19 @@ function Controls({ hud, caption }: { hud: HudState; caption: string }) {
         <div className="gauge" role="meter" aria-label="남은 이동 거리" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hud.moveRatio * 100)}>
           <div className="gauge-fill" style={{ width: `${hud.moveRatio * 100}%` }} />
         </div>
+      </div>
+      <div className="item-slots">
+        {ITEMS.map((item) => {
+          const state = itemState(active, item.id)
+          const label = state === 'used' ? '이미 씀' : state === 'armed' ? '이번에 씀' : '쓸 수 있음'
+          return (
+            <div key={item.id} className={`item-slot ${state}`} role="img" aria-label={`${item.name} 아이템, ${label}`}>
+              {hud.activeIsMine && <kbd>{item.key}</kbd>}
+              <ItemIcon id={item.id} />
+              <span>{item.name}</span>
+            </div>
+          )
+        })}
       </div>
       <div className={`timer${urgent ? ' urgent' : ''}`}>
         <span className="label">남은 시간</span>

@@ -1,4 +1,6 @@
+import { FOODS, type PixelArt } from '../data/foods.ts'
 import { getLeader, type LeaderId, type LeaderLook } from '../data/leaders.ts'
+import { getItem, type ItemId } from './items.ts'
 
 export const SPRITE_W = 16
 export const SPRITE_H = 24
@@ -17,17 +19,6 @@ const BODY_SUIT = [
   '.OCcCCCTTCCCcCO.',
   '.OSOCCCCCCCCOSO.',
   '...OCCCCCCCCO...',
-]
-
-const BODY_SUIT_LONG_TIE = [
-  '.....OSSSSO.....',
-  '...OCCwTTwCCO...',
-  '..OCCCwTTwCCCO..',
-  '.OCCCCCTTCCCCCO.',
-  '.OCcCCCTTCCCcCO.',
-  '.OCcCCCTTCCCcCO.',
-  '.OSOCCCTTCCCOSO.',
-  '...OCCCTTCCCO...',
 ]
 
 const BODY_MAO = [
@@ -68,6 +59,7 @@ function palette(look: LeaderLook): Record<string, string> {
     P: look.eye,
     B: look.brow,
     M: look.mouth,
+    G: look.glasses ?? look.skin,
     C: look.coat,
     c: look.coatShade,
     w: look.shirt,
@@ -85,7 +77,6 @@ export function spriteRows(look: LeaderLook, pose: Pose): string[] {
   let body = BODY_SUIT
   if (look.outfit === 'mao') body = BODY_MAO
   else if (look.outfit === 'jacket') body = BODY_JACKET
-  else if (look.longTie) body = BODY_SUIT_LONG_TIE
   const legs = pose === 'walk' ? LEGS_WALK : LEGS_IDLE
   return [...head, ...body, ...legs]
 }
@@ -154,6 +145,52 @@ export function getHead(id: LeaderId): HTMLCanvasElement {
   const head = paint(look.head, palette(look))
   cache.set(key, head)
   return head
+}
+
+// ── 음식과 아이템 ─────────────────────────────────
+
+/** 그림 바깥으로 1칸 넓혀 색 테두리를 두른다 (아이템을 쓴 음식) */
+function withGlow(art: PixelArt, glow: string): PixelArt {
+  const w = art.rows[0].length
+  const at = (x: number, y: number) => art.rows[y]?.[x] ?? '.'
+  const rows: string[] = []
+  for (let y = -1; y <= art.rows.length; y++) {
+    let row = ''
+    for (let x = -1; x <= w; x++) {
+      const touches = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].some((c) => c !== '.')
+      row += at(x, y) !== '.' ? at(x, y) : touches ? '*' : '.'
+    }
+    rows.push(row)
+  }
+  return { rows, colors: { ...art.colors, '*': glow } }
+}
+
+const spins = new Map<string, HTMLCanvasElement[]>()
+
+/** 던지는 음식. 날아가면서 도는 네 방향(시계 반대 방향 90도씩)을 함께 준다. */
+export function getFoodSpin(id: LeaderId, item: ItemId | null = null): HTMLCanvasElement[] {
+  const key = `${id}:${item}`
+  const hit = spins.get(key)
+  if (hit) return hit
+  const art = item ? withGlow(FOODS[id], getItem(item).glow) : FOODS[id]
+  const frames = [paint(art.rows, art.colors)]
+  for (let i = 1; i < 4; i++) frames.push(rotateCCW(frames[i - 1]))
+  spins.set(key, frames)
+  return frames
+}
+
+export function getFood(id: LeaderId): HTMLCanvasElement {
+  return getFoodSpin(id)[0]
+}
+
+export function getItemIcon(id: ItemId): HTMLCanvasElement {
+  const key = `item:${id}`
+  const hit = cache.get(key)
+  if (hit) return hit
+  const { icon } = getItem(id)
+  const canvas = paint(icon.rows, icon.colors)
+  cache.set(key, canvas)
+  return canvas
 }
 
 // ── 국기 (12×9 도트) ──────────────────────────────

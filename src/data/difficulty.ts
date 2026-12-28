@@ -5,7 +5,7 @@ export type DifficultyId = 'easy' | 'normal' | 'hard' | 'hell'
 export interface Difficulty {
   id: DifficultyId
   name: string
-  /** 내 체력: 돌 직격 몇 방에 쓰러지는지 */
+  /** 내 체력: 직격 몇 방에 쓰러지는지 */
   hits: number
   hpRatio: number
   turnTime: number
@@ -18,7 +18,7 @@ export interface Difficulty {
 }
 
 // 컴퓨터 실력 값은 scripts/calibrate-ai.ts로 대략 맞춘 값이다.
-const HARD_AI: AiProfile = { sigmaPower: 4.4, sigmaAngle: 2, learn: 0.88, floor: 0.66 }
+const HARD_AI: AiProfile = { sigmaPower: 4.4, sigmaAngle: 2, learn: 0.88, floor: 0.66, itemRate: 0.35 }
 
 export const DIFFICULTIES: Difficulty[] = [
   {
@@ -31,7 +31,7 @@ export const DIFFICULTIES: Difficulty[] = [
     trajectoryHint: true,
     hideWindNumber: false,
     aiLabel: '잘 못 맞힘',
-    ai: { sigmaPower: 10, sigmaAngle: 4, learn: 1, floor: 1 },
+    ai: { sigmaPower: 10, sigmaAngle: 4, learn: 1, floor: 1, itemRate: 0.1 },
     color: '#5fb85a',
   },
   {
@@ -44,7 +44,7 @@ export const DIFFICULTIES: Difficulty[] = [
     trajectoryHint: false,
     hideWindNumber: false,
     aiLabel: '가끔 맞힘',
-    ai: { sigmaPower: 6, sigmaAngle: 2.6, learn: 0.92, floor: 0.7 },
+    ai: { sigmaPower: 6, sigmaAngle: 2.6, learn: 0.92, floor: 0.7, itemRate: 0.2 },
     color: '#3d8bff',
   },
   {

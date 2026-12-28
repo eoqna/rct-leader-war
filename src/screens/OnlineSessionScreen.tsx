@@ -22,16 +22,18 @@ export function OnlineSessionScreen({ session, code, onExit }: Props) {
   }
 
   if (snap.stage === 'match' && snap.match) {
+    const { match } = snap
     const localSlot: Slot = snap.role === 'host' ? 0 : 1
     const result = (winner: Slot | -1): ResultView => {
       const title = winner === -1 ? '무승부' : winner === localSlot ? '승리!' : '패배…'
+      const why = match.wonByHp ? '함께 바다에 빠져서 체력이 더 많이 남은 쪽이 이겼어요. ' : ''
       if (snap.closed) {
         return { title, note: snap.closeReason, actions: [{ label: '처음으로', tone: 'gold', onClick: leave }] }
       }
       if (snap.role === 'host') {
         return {
           title,
-          note: '같은 정상으로 한 판 더 하거나, 대기실에서 정상을 바꿀 수 있어요.',
+          note: `${why}같은 정상으로 한 판 더 하거나, 대기실에서 정상을 바꿀 수 있어요.`,
           actions: [
             { label: '한 판 더', tone: 'gold', onClick: () => session.start() },
             { label: '정상 바꾸기', onClick: () => session.backToLobby() },
@@ -41,14 +43,14 @@ export function OnlineSessionScreen({ session, code, onExit }: Props) {
       }
       return {
         title,
-        note: '방장이 다음 판을 고르고 있어요. 잠시만 기다려 주세요.',
+        note: `${why}방장이 다음 판을 고르고 있어요. 잠시만 기다려 주세요.`,
         actions: [{ label: '나가기', onClick: leave }],
       }
     }
     return (
       <MatchScreen
         key={snap.matchId}
-        match={snap.match}
+        match={match}
         caption={`친구와 대결 ${snap.matchId}번째 판`}
         pausable={false}
         result={result}

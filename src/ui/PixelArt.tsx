@@ -1,26 +1,17 @@
 import { useEffect, useRef } from 'react'
 import type { LeaderId } from '../data/leaders.ts'
-import { getFlag, getHead, getSprite, type Pose } from '../game/sprites.ts'
-
-type Art = 'idle' | 'walk' | 'hurt' | 'dead' | 'head' | 'flag'
-
-function artFor(id: LeaderId, art: Art): HTMLCanvasElement {
-  if (art === 'head') return getHead(id)
-  if (art === 'flag') return getFlag(id)
-  return getSprite(id, art)
-}
+import type { ItemId } from '../game/items.ts'
+import { getFlag, getFood, getHead, getItemIcon, getSprite, type Pose } from '../game/sprites.ts'
 
 /** 도트 캔버스를 정수배로 키워서 그린다 */
 function PixelCanvas({
-  id,
-  art,
+  image,
   scale,
   flip = false,
   className,
   label,
 }: {
-  id: LeaderId
-  art: Art
+  image: HTMLCanvasElement
   scale: number
   flip?: boolean
   className?: string
@@ -31,22 +22,21 @@ function PixelCanvas({
   useEffect(() => {
     const canvas = ref.current
     if (!canvas) return
-    const img = artFor(id, art)
-    canvas.width = img.width
-    canvas.height = img.height
-    canvas.style.width = `${img.width * scale}px`
-    canvas.style.height = `${img.height * scale}px`
+    canvas.width = image.width
+    canvas.height = image.height
+    canvas.style.width = `${image.width * scale}px`
+    canvas.style.height = `${image.height * scale}px`
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    ctx.clearRect(0, 0, img.width, img.height)
+    ctx.clearRect(0, 0, image.width, image.height)
     ctx.save()
     if (flip) {
-      ctx.translate(img.width, 0)
+      ctx.translate(image.width, 0)
       ctx.scale(-1, 1)
     }
-    ctx.drawImage(img, 0, 0)
+    ctx.drawImage(image, 0, 0)
     ctx.restore()
-  }, [id, art, scale, flip])
+  }, [image, scale, flip])
 
   return (
     <canvas
@@ -72,13 +62,21 @@ export function LeaderSprite({
   flip?: boolean
   label?: string
 }) {
-  return <PixelCanvas id={id} art={pose} scale={scale} flip={flip} label={label} />
+  return <PixelCanvas image={getSprite(id, pose)} scale={scale} flip={flip} label={label} />
 }
 
 export function LeaderHead({ id, scale = 3 }: { id: LeaderId; scale?: number }) {
-  return <PixelCanvas id={id} art="head" scale={scale} />
+  return <PixelCanvas image={getHead(id)} scale={scale} />
 }
 
 export function FlagIcon({ id, scale = 2, className = 'flag' }: { id: LeaderId; scale?: number; className?: string }) {
-  return <PixelCanvas id={id} art="flag" scale={scale} className={className} />
+  return <PixelCanvas image={getFlag(id)} scale={scale} className={className} />
+}
+
+export function FoodIcon({ id, scale = 2, className }: { id: LeaderId; scale?: number; className?: string }) {
+  return <PixelCanvas image={getFood(id)} scale={scale} className={className} />
+}
+
+export function ItemIcon({ id, scale = 2 }: { id: ItemId; scale?: number }) {
+  return <PixelCanvas image={getItemIcon(id)} scale={scale} />
 }

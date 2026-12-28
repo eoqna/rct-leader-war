@@ -1,7 +1,8 @@
+import type { LandRange } from './collapse.ts'
 import { H, SEA_Y, W } from './constants.ts'
 import type { Fighter, Match } from './match.ts'
 import { hash2, mulberry32 } from './rng.ts'
-import { getSprite, OUTLINE, type Pose } from './sprites.ts'
+import { getFoodSpin, getSprite, OUTLINE, type Pose } from './sprites.ts'
 import type { Terrain } from './terrain.ts'
 
 const GRASS_TOP = 0x9be564
@@ -20,8 +21,6 @@ const CLOUD_SHAPES = [
   ['...XXX....', '.XXXXXXX..', 'XXXXXXXXXX', '.XXXXXXXX.'],
   ['.....XXXX.....XX..', '..XXXXXXXXX.XXXXX.', 'XXXXXXXXXXXXXXXXXX', '.XXXXXXXXXXXXXXXX.'],
 ]
-
-const ROCK = ['.OO.', 'OhgO', 'OggO', '.OO.']
 
 const DIGITS: Record<string, string[]> = {
   '0': ['XXX', 'X.X', 'X.X', 'X.X', 'XXX'],
@@ -141,11 +140,13 @@ export function drawPixelText(
 export class Renderer {
   private readonly sky: HTMLCanvasElement
   private readonly clouds: HTMLCanvasElement[]
-  private readonly rock: HTMLCanvasElement
   private readonly terrainCanvas: HTMLCanvasElement
   private readonly terrainCtx: CanvasRenderingContext2D
   private readonly terrainImg: ImageData
   private terrainVersion = -1
+  private readonly dangerCanvas: HTMLCanvasElement
+  private readonly dangerCtx: CanvasRenderingContext2D
+  private dangerKey = ''
 
   constructor(seed: number) {
     this.sky = buildSky(seed)
@@ -153,11 +154,11 @@ export class Renderer {
       const shaded = rows.map((row, y) => (y === rows.length - 1 ? row.replace(/X/g, 'S') : row))
       return paintRows(shaded, { X: '#ffffff', S: '#d6ebff' })
     })
-    this.rock = paintRows(ROCK, { O: '#2f2a3a', g: '#8e8a96', h: '#cfcad8' })
     const [canvas, ctx] = makeCanvas(W, H)
     this.terrainCanvas = canvas
     this.terrainCtx = ctx
     this.terrainImg = ctx.createImageData(W, H)
+    ;[this.dangerCanvas, this.dangerCtx] = makeCanvas(W, H)
   }
 
   draw(ctx: CanvasRenderingContext2D, m: Match): void {
@@ -177,6 +178,7 @@ export class Renderer {
     for (const c of m.clouds) ctx.drawImage(this.clouds[c.kind], Math.round(c.x), Math.round(c.y))
     this.drawSea(ctx, m)
     ctx.drawImage(this.terrainCanvas, 0, 0)
+    this.drawDanger(ctx, m)
     this.drawLastShot(ctx, m)
     this.drawHint(ctx, m)
     for (const f of m.fighters) this.drawFighter(ctx, m, f)
@@ -224,6 +226,35 @@ export class Renderer {
       }
     }
     this.terrainCtx.putImageData(this.terrainImg, 0, 0)
+  }
+
+  /** 곧 무너질 땅에 깜빡이는 경고 빗금 */
+  private drawDanger(ctx: CanvasRenderingContext2D, m: Match): void {
+    const land = m.phase === 'over' ? null : m.landAfterWarning()
+    if (!land) return
+    const key = `${m.terrain.version}:${land.left}`
+    if (key !== this.dangerKey) {
+      this.paintDanger(m.terrain, land)
+      this.dangerKey = key
+    }
+    ctx.globalAlpha = Math.floor(m.clock * 2.5) % 2 === 0 ? 0.9 : 0.55
+    ctx.drawImage(this.dangerCanvas, 0, 0)
+    ctx.globalAlpha = 1
+  }
+
+  private paintDanger(t: Terrain, land: LandRange): void {
+    const ctx = this.dangerCtx
+    ctx.clearRect(0, 0, W, H)
+    for (let x = 0; x < W; x++) {
+      if (x >= land.left && x <= land.right) continue
+      for (let y = 0; y < SEA_Y; y++) {
+        if (!t.isSolid(x, y)) continue
+        const surface = !t.isSolid(x, y - 2)
+        if (!surface && (x + y) % 8 > 2) continue
+        ctx.fillStyle = surface ? '#ffcc33' : '#e8423f'
+        ctx.fillRect(x, y, 1, 1)
+      }
+    }
   }
 
   private drawSea(ctx: CanvasRenderingContext2D, m: Match): void {
@@ -287,12 +318,12 @@ export class Renderer {
     const y0 = y - 24 + oy
     drawFacing(ctx, sprite, x0, y0, f.facing)
 
-    const holdsRock = m.phase === 'intro' || (m.phase === 'aim' && m.active === f.slot)
-    if (holdsRock || f.throwAnim > 0) this.drawArm(ctx, m, f, x0 + 8, y0, holdsRock && f.throwAnim <= 0)
+    const holdsFood = m.phase === 'intro' || (m.phase === 'aim' && m.active === f.slot)
+    if (holdsFood || f.throwAnim > 0) this.drawArm(ctx, m, f, x0 + 8, y0, holdsFood && f.throwAnim <= 0)
     this.drawHpBar(ctx, f, x, y0 - 4)
   }
 
-  private drawArm(ctx: CanvasRenderingContext2D, m: Match, f: Fighter, cx: number, y0: number, withRock: boolean): void {
+  private drawArm(ctx: CanvasRenderingContext2D, m: Match, f: Fighter, cx: number, y0: number, withFood: boolean): void {
     const sx = cx + f.facing * 4
     const sy = y0 + 15
     const angle = m.phase === 'intro' ? 45 : f.angle
@@ -309,14 +340,14 @@ export class Renderer {
     const [hx, hy] = pts[pts.length - 1]
     ctx.fillStyle = f.leader.look.skin
     ctx.fillRect(hx, hy, 1, 1)
-    if (withRock) {
-      const rx = Math.round(hx + dx * 2)
-      const ry = Math.round(hy + dy * 2)
-      ctx.drawImage(this.rock, rx - 2, ry - 2)
+    if (withFood) {
+      const [food] = getFoodSpin(f.leader.id, f.item)
+      const reach = 5 // 손끝에서 음식 가운데까지
+      drawFacing(ctx, food, Math.round(hx + dx * reach - food.width / 2), Math.round(hy + dy * reach - food.height / 2), f.facing)
     }
     // 내 차례일 때만 조준 방향 점선
     if (m.phase === 'aim' && m.active === f.slot && f.cfg.controller === 'local') {
-      for (let i = 4; i <= 16; i += 3) {
+      for (let i = 13; i <= 25; i += 3) {
         const px = Math.round(hx + dx * i)
         const py = Math.round(hy + dy * i)
         ctx.fillStyle = OUTLINE
@@ -353,6 +384,11 @@ export class Renderer {
       ctx.fillRect(x - 2, 4, 5, 1)
       return
     }
-    ctx.drawImage(this.rock, Math.round(p.x) - 2, Math.round(p.y) - 2)
+    // 날아가는 쪽으로 90도씩 돌린다
+    const f = m.fighters[m.active]
+    const frames = getFoodSpin(f.leader.id, f.item)
+    const turn = Math.floor(m.clock * 9) % 4
+    const food = frames[f.facing === 1 ? 3 - turn : turn]
+    ctx.drawImage(food, Math.round(p.x - food.width / 2), Math.round(p.y - food.height / 2))
   }
 }

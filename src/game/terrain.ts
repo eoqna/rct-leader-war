@@ -102,6 +102,12 @@ export class Terrain {
     this.version++
   }
 
+  /** x열의 땅을 통째로 없앤다 (섬 붕괴에서 한 줄이 무너질 때) */
+  crumble(x: number): void {
+    for (let y = 0; y < H; y++) this.mask[y * W + x] = 0
+    this.version++
+  }
+
   /** x열에서 fromY 아래로 처음 만나는 땅의 y. 없으면 null(바다). */
   groundAt(x: number, fromY: number): number | null {
     const xi = Math.floor(x)
@@ -110,5 +116,13 @@ export class Terrain {
       if (this.mask[y * W + xi] === 1) return y
     }
     return null
+  }
+
+  /** x열에서 fromY와 이어진 땅 표면의 y. 땅속이면 위로 올라가고, 공중이면 아래로 내려가 찾는다. */
+  surfaceAt(x: number, fromY: number): number | null {
+    let y = Math.min(H - 1, Math.max(0, Math.floor(fromY)))
+    if (!this.isSolid(x, y)) return this.groundAt(x, y)
+    while (y > 0 && this.isSolid(x, y - 1)) y--
+    return y
   }
 }

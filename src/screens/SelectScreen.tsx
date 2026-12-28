@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { FOODS } from '../data/foods.ts'
 import { getLeader, type LeaderId } from '../data/leaders.ts'
 import { LeaderGrid } from '../ui/LeaderGrid.tsx'
-import { FlagIcon, LeaderSprite } from '../ui/PixelArt.tsx'
+import { FlagIcon, FoodIcon, LeaderSprite } from '../ui/PixelArt.tsx'
 import { PixelButton } from '../ui/PixelButton.tsx'
 import { SpikyBubble } from '../ui/SpikyBubble.tsx'
 
@@ -24,7 +25,10 @@ export function LeaderProfile({ id }: { id: LeaderId }) {
         <FlagIcon id={id} scale={1} />
         {leader.country} {leader.title}
       </p>
-      <p className="item">던지는 것: {leader.throwable}</p>
+      <p className="item">
+        <FoodIcon id={id} />
+        던지는 음식: {FOODS[id].name}
+      </p>
     </div>
   )
 }
@@ -42,7 +46,7 @@ export function SelectScreen({ initial = 'kr', onBack, onPick }: Props) {
         </div>
       </header>
 
-      <LeaderGrid selected={selected} onSelect={setSelected} onConfirm={onPick} />
+      <LeaderGrid selected={selected} onSelect={setSelected} onConfirm={onPick} globalKeys />
       <LeaderProfile id={selected} />
 
       <footer className="screen-foot">
