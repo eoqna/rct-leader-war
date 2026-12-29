@@ -305,7 +305,9 @@ export class Renderer {
     if (!f.alive) pose = 'dead'
     else if (f.hurt > 0) pose = 'hurt'
     else if (f.walking && Math.floor(f.walkClock * 8) % 2 === 0) pose = 'walk'
-    const sprite = getSprite(f.leader.id, pose)
+    const holdsFood = m.phase === 'intro' || (m.phase === 'aim' && m.active === f.slot)
+    const armUp = pose !== 'dead' && (holdsFood || f.throwAnim > 0)
+    const sprite = getSprite(f.leader.id, pose, armUp)
     if (pose === 'dead') {
       drawFacing(ctx, sprite, x - 12, y - 16, f.facing)
       return
@@ -317,14 +319,13 @@ export class Renderer {
     const x0 = x - 8 + shakeX
     const y0 = y - 24 + oy
     drawFacing(ctx, sprite, x0, y0, f.facing)
-
-    const holdsFood = m.phase === 'intro' || (m.phase === 'aim' && m.active === f.slot)
-    if (holdsFood || f.throwAnim > 0) this.drawArm(ctx, m, f, x0 + 8, y0, holdsFood && f.throwAnim <= 0)
+    if (armUp) this.drawArm(ctx, m, f, x0, y0, holdsFood && f.throwAnim <= 0)
     this.drawHpBar(ctx, f, x, y0 - 4)
   }
 
-  private drawArm(ctx: CanvasRenderingContext2D, m: Match, f: Fighter, cx: number, y0: number, withFood: boolean): void {
-    const sx = cx + f.facing * 4
+  private drawArm(ctx: CanvasRenderingContext2D, m: Match, f: Fighter, x0: number, y0: number, withFood: boolean): void {
+    // 어깨: 그림의 12번째 칸. 왼쪽을 보면 그림이 뒤집혀서 3번째 칸이 된다
+    const sx = x0 + (f.facing === 1 ? 12 : 3)
     const sy = y0 + 15
     const angle = m.phase === 'intro' ? 45 : f.angle
     const rad = (angle * Math.PI) / 180

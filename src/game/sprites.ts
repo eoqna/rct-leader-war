@@ -10,6 +10,7 @@ export type Pose = 'idle' | 'walk' | 'hurt' | 'dead'
 export const OUTLINE = '#1a1424'
 
 // 몸통 (13~20행). C 겉옷  c 겉옷 그늘  w 셔츠  T 넥타이  b 단추  N 진주
+// 늘어뜨린 팔은 양쪽 끝(1~3칸, 12~14칸)의 16~19행에 있다
 const BODY_SUIT = [
   '.....OSSSSO.....',
   '...OCCwTTwCCO...',
@@ -71,14 +72,20 @@ function palette(look: LeaderLook): Record<string, string> {
   }
 }
 
-export function spriteRows(look: LeaderLook, pose: Pose): string[] {
+/** 앞쪽(오른쪽) 팔을 빼고 그 자리를 몸통 옆선으로 막는다 */
+function withoutFrontArm(body: string[]): string[] {
+  return body.map((row, y) => (y >= 3 && y <= 6 ? `${row.slice(0, 12)}O...` : row))
+}
+
+/** armUp: 던지는 팔을 따로 덧그릴 때. 팔이 셋이 되지 않게 늘어뜨린 앞쪽 팔을 뺀다 */
+export function spriteRows(look: LeaderLook, pose: Pose, armUp = false): string[] {
   const head = look.head.slice()
   if (pose === 'hurt' || pose === 'dead') head[7] = head[7].replace(/[WP]/g, 'O')
   let body = BODY_SUIT
   if (look.outfit === 'mao') body = BODY_MAO
   else if (look.outfit === 'jacket') body = BODY_JACKET
   const legs = pose === 'walk' ? LEGS_WALK : LEGS_IDLE
-  return [...head, ...body, ...legs]
+  return [...head, ...(armUp ? withoutFrontArm(body) : body), ...legs]
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -126,12 +133,12 @@ function rotateCCW(src: HTMLCanvasElement): HTMLCanvasElement {
 
 const cache = new Map<string, HTMLCanvasElement>()
 
-export function getSprite(id: LeaderId, pose: Pose): HTMLCanvasElement {
-  const key = `${id}:${pose}`
+export function getSprite(id: LeaderId, pose: Pose, armUp = false): HTMLCanvasElement {
+  const key = `${id}:${pose}${armUp ? ':up' : ''}`
   const hit = cache.get(key)
   if (hit) return hit
   const look = getLeader(id).look
-  const upright = paint(spriteRows(look, pose), palette(look))
+  const upright = paint(spriteRows(look, pose, armUp), palette(look))
   const sprite = pose === 'dead' ? rotateCCW(upright) : upright
   cache.set(key, sprite)
   return sprite
