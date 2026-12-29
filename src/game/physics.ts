@@ -6,8 +6,10 @@ import {
   HIT_H,
   HIT_HALF_W,
   MAX_FLIGHT_TIME,
+  MAX_STEP_DOWN,
   MAX_STEP_UP,
   PATH_EVERY,
+  POWER_ITEM_MULT,
   POWER_TO_SPEED,
   SEA_Y,
   SIM_DT,
@@ -16,6 +18,7 @@ import {
   W,
   WIND_ACCEL,
 } from './constants.ts'
+import type { ItemId } from './items.ts'
 import type { Terrain } from './terrain.ts'
 
 export type Slot = 0 | 1
@@ -31,7 +34,8 @@ export interface FighterState extends Body {
   hp: number
 }
 
-export interface ShotInput {
+/** 조준: 누가 어디서 어느 쪽으로 얼마나 세게 */
+export interface Aim {
   slot: Slot
   x: number
   y: number
@@ -39,6 +43,13 @@ export interface ShotInput {
   angle: number
   power: number
   wind: number
+}
+
+export interface ShotInput extends Aim {
+  /** 이번 턴에 쓴 아이템 */
+  item: ItemId | null
+  /** 더블 아이템의 두 번째 투척이면 true */
+  second: boolean
 }
 
 export type ImpactKind = 'ground' | 'fighter' | 'sea' | 'out'
@@ -76,6 +87,10 @@ export interface Outcome {
   craters: Crater[]
   hits: Hit[]
   after: FighterState[]
+  /** 더블 아이템: 둘 다 살아 있어서 한 번 더 던진다 */
+  again: boolean
+  /** 이동 아이템: 떨어진 자리로 옮겨 갔다 (바다나 화면 밖이면 false) */
+  moved: boolean
 }
 
 export function launchPoint(x: number, y: number, facing: Facing): { x: number; y: number } {
@@ -92,7 +107,7 @@ export function launchVelocity(facing: Facing, angle: number, power: number): { 
 export function trace(
   terrain: Terrain,
   bodies: readonly Body[],
-  input: ShotInput,
+  input: Aim,
   record = true,
   maxTime = MAX_FLIGHT_TIME,
 ): Trace {
@@ -145,6 +160,13 @@ export function resolveShot(terrain: Terrain, fighters: readonly FighterState[],
   const after: FighterState[] = fighters.map((f) => ({ x: f.x, y: f.y, hp: f.hp, alive: f.alive }))
   const { impact } = t
 
+  if (input.item === 'move') {
+    const spot = landingSpot(terrain, fighters, input, impact)
+    if (spot) Object.assign(after[input.slot], spot)
+    return { input, path: t.path, impact, craters, hits, after, again: false, moved: spot !== null }
+  }
+
+  const mult = input.item === 'power' ? POWER_ITEM_MULT : 1
   if (impact.kind === 'ground' || impact.kind === 'fighter') {
     craters.push({ x: Math.round(impact.x), y: Math.round(impact.y), r: CRATER_RADIUS })
     after.forEach((f, s) => {
@@ -152,13 +174,13 @@ export function resolveShot(terrain: Terrain, fighters: readonly FighterState[],
       let amount = 0
       let direct = false
       if (impact.kind === 'fighter' && impact.target === s) {
-        amount = DIRECT_DAMAGE
+        amount = Math.round(DIRECT_DAMAGE * mult)
         direct = true
       } else {
         const dx = impact.x - f.x
         const dy = impact.y - (f.y - HIT_H / 2)
         const d = Math.max(0, Math.sqrt(dx * dx + dy * dy) - 6)
-        if (d < SPLASH_RADIUS) amount = Math.round(SPLASH_MAX * (1 - d / SPLASH_RADIUS))
+        if (d < SPLASH_RADIUS) amount = Math.round(SPLASH_MAX * (1 - d / SPLASH_RADIUS) * mult)
       }
       if (amount > 0) {
         hits.push({ slot: s as Slot, amount, direct })
@@ -170,7 +192,31 @@ export function resolveShot(terrain: Terrain, fighters: readonly FighterState[],
     for (const c of craters) scratch.carve(c.x, c.y, c.r)
     for (const f of after) settleFighter(scratch, f)
   }
-  return { input, path: t.path, impact, craters, hits, after }
+  const again = input.item === 'double' && !input.second && after.every((f) => f.alive)
+  return { input, path: t.path, impact, craters, hits, after, again, moved: false }
+}
+
+/** 이동 아이템: 음식이 닿은 자리에서 설 수 있는 발 위치. 바다나 화면 밖이면 null */
+function landingSpot(
+  terrain: Terrain,
+  fighters: readonly FighterState[],
+  input: ShotInput,
+  impact: Impact,
+): { x: number; y: number } | null {
+  if (impact.kind !== 'ground' && impact.kind !== 'fighter') return null
+  const stand = (x: number) => {
+    const y = terrain.surfaceAt(x, impact.y)
+    return y === null ? null : { x, y }
+  }
+  const other = fighters[1 - input.slot]
+  const gap = HIT_HALF_W * 2 + 2
+  if (other?.alive && Math.abs(impact.x - other.x) < gap) {
+    // 상대와 겹치지 않게 음식이 닿은 쪽 바로 옆에 선다
+    const side = Math.sign(impact.x - other.x) || -input.facing
+    const beside = stand(other.x + side * gap) ?? stand(other.x - side * gap)
+    if (beside) return beside
+  }
+  return stand(impact.x)
 }
 
 /** 발밑 땅이 없어졌으면 아래 땅까지 내린다. 바다로 빠지면 탈락. */
@@ -214,30 +260,23 @@ export function walkStep(
       remaining -= step
       continue
     }
-    let ny: number | null = null
-    for (let k = 0; k <= MAX_STEP_UP; k++) {
-      const yy = f.y - k
-      if (terrain.isSolid(col, yy) && !terrain.isSolid(col, yy - 1)) {
-        ny = yy
-        break
-      }
-    }
-    if (ny === null) {
-      if (terrain.isSolid(col, f.y - MAX_STEP_UP - 1)) break
-      for (let k = 1; k <= MAX_STEP_UP; k++) {
-        if (terrain.isSolid(col, f.y + k)) {
-          ny = f.y + k
-          break
-        }
-      }
-      if (ny === null) {
+    if (terrain.isSolid(col, f.y)) {
+      // 평지이거나 턱: 이어진 땅을 따라 표면까지 올라간다
+      let up = 0
+      while (up <= MAX_STEP_UP && terrain.isSolid(col, f.y - up - 1)) up++
+      if (up > MAX_STEP_UP) break
+      f.y -= up
+    } else {
+      let down = 1
+      while (down <= MAX_STEP_DOWN && !terrain.isSolid(col, f.y + down)) down++
+      if (down > MAX_STEP_DOWN) {
         f.x = nx
         moved += step
         return { moved, fell: true }
       }
+      f.y += down
     }
     f.x = nx
-    f.y = ny
     moved += step
     remaining -= step
   }

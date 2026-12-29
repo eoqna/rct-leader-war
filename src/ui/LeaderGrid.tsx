@@ -1,7 +1,7 @@
-import { type KeyboardEvent, useRef } from 'react'
 import { LEADERS, type LeaderId } from '../data/leaders.ts'
 import { sfx } from '../game/sound.ts'
 import { FlagIcon, LeaderSprite } from './PixelArt.tsx'
+import { useMenuKeys } from './useMenuKeys.ts'
 
 const COLS = 4
 
@@ -12,43 +12,33 @@ interface Props {
   /** 카드 위에 작은 표시 (예: 상대가 고른 정상) */
   badge?: { id: LeaderId; text: string } | null
   disabled?: boolean
+  /** 카드에 초점이 없어도 화면 어디서나 방향키와 Enter를 받는다 */
+  globalKeys?: boolean
 }
 
 /** 정상 8명 카드 (← → ↑ ↓ 로 고르고 Enter로 확정) */
-export function LeaderGrid({ selected, onSelect, onConfirm, badge = null, disabled = false }: Props) {
-  const cards = useRef<Array<HTMLButtonElement | null>>([])
-
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' && selected && onConfirm) {
-      e.preventDefault()
-      onConfirm(selected)
-      return
-    }
-    const n = LEADERS.length
-    const index = LEADERS.findIndex((l) => l.id === selected)
-    const from = index < 0 ? 0 : index
-    const steps: Record<string, number> = { ArrowRight: 1, ArrowLeft: n - 1, ArrowDown: COLS, ArrowUp: n - COLS }
-    const step = steps[e.key]
-    if (step === undefined) return
-    const next = (from + step) % n
-    e.preventDefault()
-    if (disabled) return
-    sfx.select()
-    onSelect(LEADERS[next].id)
-    cards.current[next]?.focus()
-  }
+export function LeaderGrid({ selected, onSelect, onConfirm, badge = null, disabled = false, globalKeys = false }: Props) {
+  const item = useMenuKeys({
+    count: LEADERS.length,
+    index: LEADERS.findIndex((l) => l.id === selected),
+    columns: COLS,
+    anywhere: globalKeys,
+    disabled,
+    onMove: (i) => onSelect(LEADERS[i].id),
+    // 아직 고른 정상이 없으면 Enter는 고르기만 한다
+    onEnter: selected && onConfirm ? (i) => onConfirm(LEADERS[i].id) : undefined,
+  })
 
   return (
-    <div className="select-grid" role="group" aria-label="정상 고르기" onKeyDown={onKeyDown}>
+    <div className="select-grid" role="group" aria-label="정상 고르기">
       {LEADERS.map((leader, i) => (
         <button
           key={leader.id}
-          ref={(el) => {
-            cards.current[i] = el
-          }}
+          ref={item(i)}
           type="button"
           className="select-card"
           aria-pressed={selected === leader.id}
+          autoFocus={globalKeys && selected === leader.id}
           disabled={disabled}
           onClick={() => {
             sfx.select()

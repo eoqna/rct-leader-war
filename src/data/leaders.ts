@@ -4,7 +4,7 @@ export type Outfit = 'suit' | 'mao' | 'jacket'
 /**
  * 도트 팔레트 문자
  *  O 외곽선  H 머리카락  h 머리 하이라이트  k 짧게 민 옆머리
- *  S 피부  s 피부 그늘  W 흰자  P 눈동자  B 눈썹  M 입
+ *  S 피부  s 피부 그늘  W 흰자  P 눈동자  B 눈썹  M 입  G 안경테
  */
 export interface LeaderLook {
   head: string[] // 16×13
@@ -16,12 +16,12 @@ export interface LeaderLook {
   eye: string
   brow: string
   mouth: string
+  glasses?: string
   outfit: Outfit
   coat: string
   coatShade: string
   shirt: string
   tie: string | null
-  longTie?: boolean
   pants: string
 }
 
@@ -31,21 +31,9 @@ export interface Leader {
   country: string
   title: string
   taunt: string
-  throwable: string
   accent: string
   look: LeaderLook
 }
-
-// 공통 얼굴 아랫부분 (6~12행)
-const FACE_LOWER = [
-  '.OSSBBSSSSBBSSO.',
-  '.OSSWPSSSSWPSSO.',
-  'OsSSSSSSSSSSSSsO',
-  '.OSSSSSssSSSSSO.',
-  '.OSSSSMMMMSSSSO.',
-  '..OSSSSSSSSSSO..',
-  '...OOOOOOOOOO...',
-]
 
 export const LEADERS: Leader[] = [
   {
@@ -54,7 +42,6 @@ export const LEADERS: Leader[] = [
     country: '한국',
     title: '대통령',
     taunt: '이태명은 합니다. 명중도 합니다!',
-    throwable: '돌멩이',
     accent: '#0047a0',
     look: {
       head: [
@@ -64,7 +51,13 @@ export const LEADERS: Leader[] = [
         '..OHHHHHHHHhHO..',
         '.OHHHHHHHHHHHHO.',
         '.OHSSSSSHHHHHHO.',
-        ...FACE_LOWER,
+        '.OSGGGGSSGGGGSO.',
+        '.OGGWPGGGGWPGGO.',
+        'OsSGSSGSSGSSGSsO',
+        '.OSSGGSssSGGSSO.',
+        '.OSSSSMMMMSSSSO.',
+        '..OSSSSSSSSSSO..',
+        '...OOOOOOOOOO...',
       ],
       hair: '#1b1b24',
       hairLight: '#3d3d4f',
@@ -73,6 +66,7 @@ export const LEADERS: Leader[] = [
       eye: '#2b1d14',
       brow: '#1b1b24',
       mouth: '#9c4a3c',
+      glasses: '#454d63',
       outfit: 'suit',
       coat: '#233a6b',
       coatShade: '#182850',
@@ -87,21 +81,26 @@ export const LEADERS: Leader[] = [
     country: '북한',
     title: '국무위원장',
     taunt: '내래 뜨거운 맛을 보여주갓어!',
-    throwable: '돌멩이',
     accent: '#ed1c27',
     look: {
       head: [
-        '....OOOOOOOO....',
-        '...OHHHHHHHHO...',
-        '..OHHHhhhHHHHO..',
-        '..OkHHHHHHHHkO..',
-        '.OkkHHHHHHHHkkO.',
-        '.OkSSSSSSSSSSkO.',
-        ...FACE_LOWER,
+        '..OOOOOOOOOOOO..',
+        '.OHHHHHHHHHHHHO.',
+        'OHHhhHHHHHHhhHHO',
+        'OHhHHHHSSHHHHhHO',
+        '.OkkHHSSSSHHkkO.',
+        '.OkkSSSSSSSSkkO.',
+        '.OkSBBSSSSBBSkO.',
+        '.OkSWPSSSSWPSkO.',
+        'OsSSSSSSSSSSSSsO',
+        '.OSSSSSssSSSSSO.',
+        '.OSSSSMMMMSSSSO.',
+        '..OSSSSSSSSSSO..',
+        '...OOOOOOOOOO...',
       ],
       hair: '#15151c',
-      hairLight: '#3a3a46',
-      buzz: '#6e5d55',
+      hairLight: '#4a4a5c',
+      buzz: '#8d7568',
       skin: '#f0c39b',
       skinShade: '#d6a079',
       eye: '#2b1d14',
@@ -120,8 +119,7 @@ export const LEADERS: Leader[] = [
     name: '도람프',
     country: '미국',
     title: '대통령',
-    taunt: '돌을 다시 위대하게! 날 믿어!',
-    throwable: '돌멩이',
+    taunt: '햄버거를 다시 위대하게! 날 믿어!',
     accent: '#b22234',
     look: {
       head: [
@@ -151,7 +149,6 @@ export const LEADERS: Leader[] = [
       coatShade: '#213f99',
       shirt: '#ffffff',
       tie: '#e03131',
-      longTie: true,
       pants: '#1f3a8a',
     },
   },
@@ -161,7 +158,6 @@ export const LEADERS: Leader[] = [
     country: '프랑스',
     title: '대통령',
     taunt: '봉주르~ 우아하게 맞혀 주지!',
-    throwable: '돌멩이',
     accent: '#0055a4',
     look: {
       head: [
@@ -196,11 +192,10 @@ export const LEADERS: Leader[] = [
   },
   {
     id: 'jp',
-    name: '다카이찌',
+    name: '다마고치',
     country: '일본',
     title: '총리',
     taunt: '던지고 던지고 던지고 던지고 던지겠습니다!',
-    throwable: '돌멩이',
     accent: '#bc002d',
     look: {
       head: [
@@ -238,8 +233,7 @@ export const LEADERS: Leader[] = [
     name: '핑핑이',
     country: '중국',
     title: '국가주석',
-    taunt: '핑핑~ 일대일로 돌 배송 출발!',
-    throwable: '돌멩이',
+    taunt: '핑핑~ 일대일로 만두 배송 출발!',
     accent: '#de2910',
     look: {
       head: [
@@ -277,8 +271,7 @@ export const LEADERS: Leader[] = [
     name: '푸딩',
     country: '러시아',
     title: '대통령',
-    taunt: '시베리아보다 차가운 돌맛을 보여주지.',
-    throwable: '돌멩이',
+    taunt: '시베리아보다 매서운 꼬치 맛을 보여주지.',
     accent: '#0039a6',
     look: {
       head: [
@@ -317,7 +310,6 @@ export const LEADERS: Leader[] = [
     country: '영국',
     title: '총리',
     taunt: '티타임 전에 끝내 주지!',
-    throwable: '돌멩이',
     accent: '#c8102e',
     look: {
       head: [

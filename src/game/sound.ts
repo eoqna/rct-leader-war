@@ -67,6 +67,7 @@ function noise(dur: number, vol: number, from: number, to: number) {
 
 export const sfx = {
   select: () => tone(660, 0.06, { vol: 0.05 }),
+  deny: () => tone(160, 0.12, { vol: 0.04, to: 110 }),
   confirm: () => {
     tone(523, 0.07, { vol: 0.05 })
     tone(784, 0.1, { vol: 0.05, delay: 0.07 })
@@ -79,6 +80,8 @@ export const sfx = {
   },
   thud: () => noise(0.22, 0.12, 900, 80),
   splash: () => noise(0.4, 0.1, 3000, 400),
+  warp: () => [440, 660, 990].forEach((f, i) => tone(f, 0.09, { type: 'triangle', vol: 0.07, delay: i * 0.05 })),
+  rumble: () => noise(1.5, 0.22, 420, 60),
   taunt: () => tone(392, 0.05, { vol: 0.04 }),
   tick: () => tone(1046, 0.03, { vol: 0.03 }),
   win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, { vol: 0.05, delay: i * 0.12 })),

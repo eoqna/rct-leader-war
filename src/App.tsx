@@ -57,7 +57,7 @@ export default function App() {
   }
 
   const storyResult =
-    (run: StoryRun) =>
+    (run: StoryRun, match: Match) =>
     (winner: Slot | -1): ResultView => {
       const opponent = getLeader(run.order[run.stage])
       const next = advance(run, winner)
@@ -65,9 +65,11 @@ export default function App() {
         const last = next.stage >= STAGES
         return {
           title: '승리!',
-          note: last
-            ? `마지막 상대 ${josa(opponent.name, '을/를')} 이겼어요!`
-            : `${josa(opponent.name, '을/를')} 이겼어요. 다음 상대가 기다리고 있어요.`,
+          note:
+            (match.wonByHp ? '함께 바다에 빠졌지만 체력이 더 많이 남았어요. ' : '') +
+            (last
+              ? `마지막 상대 ${josa(opponent.name, '을/를')} 이겼어요!`
+              : `${josa(opponent.name, '을/를')} 이겼어요. 다음 상대가 기다리고 있어요.`),
           actions: [
             {
               label: last ? '엔딩 보기' : '다음 상대 보기',
@@ -78,12 +80,12 @@ export default function App() {
           ],
         }
       }
+      let tip = '바람과 지난번 힘을 다시 읽어 보세요.'
+      if (match.wonByHp) tip = '함께 바다에 빠지면 체력이 더 많이 남은 쪽이 이겨요.'
+      else if (match.fellInSea(0)) tip = '바다에 빠지면 그대로 져요. 빗금 친 땅에서는 섬 안쪽으로 피하세요.'
       return {
         title: winner === -1 ? '무승부' : '패배…',
-        note:
-          winner === -1
-            ? '둘 다 쓰러졌어요. 다시 붙어 보세요.'
-            : `${josa(opponent.name, '이/가')} 이겼어요. 바람과 지난번 힘을 다시 읽어 보세요.`,
+        note: winner === -1 ? '둘 다 쓰러졌어요. 다시 붙어 보세요.' : `${josa(opponent.name, '이/가')} 이겼어요. ${tip}`,
         actions: [
           { label: '다시 도전', tone: 'gold', onClick: () => fight(next) },
           { label: '스토리 보기', onClick: () => setScreen({ name: 'story', run: next }) },
@@ -146,7 +148,7 @@ export default function App() {
           match={screen.match}
           caption={`스토리 ${run.stage + 1}번째 상대, ${opponent.name}`}
           pausable
-          result={storyResult(run)}
+          result={storyResult(run, screen.match)}
           onFinish={(winner) => persist(advance(run, winner))}
           quitLabel="처음으로"
           onQuit={toTitle}

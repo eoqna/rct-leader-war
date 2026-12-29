@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { DIFFICULTIES, type Difficulty, type DifficultyId } from '../data/difficulty.ts'
 import { getLeader, type LeaderId } from '../data/leaders.ts'
 import { sfx } from '../game/sound.ts'
+import { FoodIcon } from '../ui/PixelArt.tsx'
 import { PixelButton } from '../ui/PixelButton.tsx'
+import { useMenuKeys } from '../ui/useMenuKeys.ts'
 
 interface Props {
   leader: LeaderId
@@ -17,11 +19,11 @@ function aidText(d: Difficulty): string {
   return '없음'
 }
 
-function Rocks({ hits }: { hits: number }) {
+function Hits({ hits }: { hits: number }) {
   return (
-    <span className="rocks" aria-label={`돌 ${hits}방`}>
+    <span className="hits" role="img" aria-label={`직격 ${hits}방`}>
       {[0, 1, 2, 3].map((i) => (
-        <span key={i} className={`rock-icon${i < hits ? '' : ' off'}`} />
+        <FoodIcon key={i} id="us" className={i < hits ? '' : 'off'} />
       ))}
     </span>
   )
@@ -30,6 +32,12 @@ function Rocks({ hits }: { hits: number }) {
 export function DifficultyScreen({ leader, onBack, onStart }: Props) {
   const [selected, setSelected] = useState<DifficultyId>('normal')
   const name = getLeader(leader).name
+  const item = useMenuKeys({
+    count: DIFFICULTIES.length,
+    index: DIFFICULTIES.findIndex((d) => d.id === selected),
+    onMove: (i) => setSelected(DIFFICULTIES[i].id),
+    onEnter: (i) => onStart(DIFFICULTIES[i].id),
+  })
 
   return (
     <div className="screen backdrop">
@@ -41,13 +49,15 @@ export function DifficultyScreen({ leader, onBack, onStart }: Props) {
       </header>
 
       <div className="diff-list" role="radiogroup" aria-label="난이도">
-        {DIFFICULTIES.map((d) => (
+        {DIFFICULTIES.map((d, i) => (
           <button
             key={d.id}
+            ref={item(i)}
             type="button"
             role="radio"
             aria-checked={selected === d.id}
             className="diff-card"
+            autoFocus={selected === d.id}
             style={{ borderTop: `10px solid ${d.color}` }}
             onClick={() => {
               sfx.select()
@@ -60,8 +70,8 @@ export function DifficultyScreen({ leader, onBack, onStart }: Props) {
               <div>
                 <dt>내 체력</dt>
                 <dd>
-                  <Rocks hits={d.hits} />
-                  <span className="rocks-label">돌 {d.hits}방이면 쓰러짐</span>
+                  <Hits hits={d.hits} />
+                  <span className="hits-label">직격 {d.hits}방이면 쓰러짐</span>
                 </dd>
               </div>
               <div>
@@ -83,6 +93,7 @@ export function DifficultyScreen({ leader, onBack, onStart }: Props) {
 
       <footer className="screen-foot">
         <PixelButton onClick={onBack}>뒤로</PixelButton>
+        <span className="hint">← → 로 고르고 Enter로 정해요</span>
         <PixelButton tone="gold" onClick={() => onStart(selected)}>
           스토리 시작
         </PixelButton>

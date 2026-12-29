@@ -3,6 +3,7 @@ import { LEADERS } from '../data/leaders.ts'
 import { isMuted, setMuted } from '../game/sound.ts'
 import { FlagIcon, LeaderSprite } from '../ui/PixelArt.tsx'
 import { PixelButton } from '../ui/PixelButton.tsx'
+import { useMenuKeys } from '../ui/useMenuKeys.ts'
 
 interface Props {
   canContinue: boolean
@@ -12,10 +13,26 @@ interface Props {
   onHowTo: () => void
 }
 
-/** 정상회담 단체 사진 */
+/** 정상들 단체 사진 */
 export function TitleScreen({ canContinue, onContinue, onNewStory, onOnline, onHowTo }: Props) {
   const [hopping, setHopping] = useState<string | null>(null)
   const [muted, setMutedState] = useState(isMuted)
+  /** 방향키로 고른 버튼 (메뉴 왼쪽부터 세고 소리 버튼이 마지막) */
+  const [cursor, setCursor] = useState(0)
+
+  const menu = [
+    ...(canContinue
+      ? [
+          { label: '이어서 하기', onClick: onContinue },
+          { label: '새 스토리', onClick: onNewStory },
+        ]
+      : [{ label: '스토리 시작', onClick: onNewStory }]),
+    { label: '친구와 대결', onClick: onOnline },
+    { label: '조작법', onClick: onHowTo },
+  ]
+  const sound = menu.length
+
+  const item = useMenuKeys({ count: menu.length + 1, index: cursor, onMove: setCursor })
 
   return (
     <div className="screen backdrop">
@@ -28,8 +45,8 @@ export function TitleScreen({ canContinue, onContinue, onNewStory, onOnline, onH
       </div>
 
       <div className="title-logo">
-        <h1 className="outlined">돌팔매 정상회담</h1>
-        <p className="outlined">각도와 힘, 바람을 읽고 상대 정상에게 돌을 던지세요</p>
+        <h1 className="outlined">정상전쟁</h1>
+        <p className="outlined">각도와 힘, 바람을 읽고 상대 정상에게 음식을 던지세요</p>
       </div>
 
       <div className="title-floor" />
@@ -48,26 +65,29 @@ export function TitleScreen({ canContinue, onContinue, onNewStory, onOnline, onH
       </div>
 
       <div className="title-menu">
-        {canContinue ? (
-          <>
-            <PixelButton tone="gold" onClick={onContinue} autoFocus>
-              이어서 하기
-            </PixelButton>
-            <PixelButton onClick={onNewStory}>새 스토리</PixelButton>
-          </>
-        ) : (
-          <PixelButton tone="gold" onClick={onNewStory} autoFocus>
-            스토리 시작
+        {menu.map(({ label, onClick }, i) => (
+          <PixelButton
+            key={label}
+            ref={item(i)}
+            tone={i === 0 ? 'gold' : 'paper'}
+            className={cursor === i ? 'cursor' : ''}
+            autoFocus={i === 0}
+            onFocus={() => setCursor(i)}
+            onClick={onClick}
+          >
+            {label}
           </PixelButton>
-        )}
-        <PixelButton onClick={onOnline}>친구와 대결</PixelButton>
-        <PixelButton onClick={onHowTo}>조작법</PixelButton>
+        ))}
       </div>
 
+      <p className="title-hint">← → 로 고르고 Enter로 정해요</p>
       <div className="title-foot">
         <PixelButton
+          ref={item(sound)}
           size="small"
+          className={cursor === sound ? 'cursor' : ''}
           aria-pressed={muted}
+          onFocus={() => setCursor(sound)}
           onClick={() => {
             setMuted(!muted)
             setMutedState(!muted)

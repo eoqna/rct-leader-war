@@ -1,4 +1,6 @@
+import { FOODS, type PixelArt } from '../data/foods.ts'
 import { getLeader, type LeaderId, type LeaderLook } from '../data/leaders.ts'
+import { getItem, type ItemId } from './items.ts'
 
 export const SPRITE_W = 16
 export const SPRITE_H = 24
@@ -8,6 +10,7 @@ export type Pose = 'idle' | 'walk' | 'hurt' | 'dead'
 export const OUTLINE = '#1a1424'
 
 // 몸통 (13~20행). C 겉옷  c 겉옷 그늘  w 셔츠  T 넥타이  b 단추  N 진주
+// 늘어뜨린 팔은 양쪽 끝(1~3칸, 12~14칸)의 16~19행에 있다
 const BODY_SUIT = [
   '.....OSSSSO.....',
   '...OCCwTTwCCO...',
@@ -17,17 +20,6 @@ const BODY_SUIT = [
   '.OCcCCCTTCCCcCO.',
   '.OSOCCCCCCCCOSO.',
   '...OCCCCCCCCO...',
-]
-
-const BODY_SUIT_LONG_TIE = [
-  '.....OSSSSO.....',
-  '...OCCwTTwCCO...',
-  '..OCCCwTTwCCCO..',
-  '.OCCCCCTTCCCCCO.',
-  '.OCcCCCTTCCCcCO.',
-  '.OCcCCCTTCCCcCO.',
-  '.OSOCCCTTCCCOSO.',
-  '...OCCCTTCCCO...',
 ]
 
 const BODY_MAO = [
@@ -68,6 +60,7 @@ function palette(look: LeaderLook): Record<string, string> {
     P: look.eye,
     B: look.brow,
     M: look.mouth,
+    G: look.glasses ?? look.skin,
     C: look.coat,
     c: look.coatShade,
     w: look.shirt,
@@ -79,15 +72,20 @@ function palette(look: LeaderLook): Record<string, string> {
   }
 }
 
-export function spriteRows(look: LeaderLook, pose: Pose): string[] {
+/** 앞쪽(오른쪽) 팔을 빼고 그 자리를 몸통 옆선으로 막는다 */
+function withoutFrontArm(body: string[]): string[] {
+  return body.map((row, y) => (y >= 3 && y <= 6 ? `${row.slice(0, 12)}O...` : row))
+}
+
+/** armUp: 던지는 팔을 따로 덧그릴 때. 팔이 셋이 되지 않게 늘어뜨린 앞쪽 팔을 뺀다 */
+export function spriteRows(look: LeaderLook, pose: Pose, armUp = false): string[] {
   const head = look.head.slice()
   if (pose === 'hurt' || pose === 'dead') head[7] = head[7].replace(/[WP]/g, 'O')
   let body = BODY_SUIT
   if (look.outfit === 'mao') body = BODY_MAO
   else if (look.outfit === 'jacket') body = BODY_JACKET
-  else if (look.longTie) body = BODY_SUIT_LONG_TIE
   const legs = pose === 'walk' ? LEGS_WALK : LEGS_IDLE
-  return [...head, ...body, ...legs]
+  return [...head, ...(armUp ? withoutFrontArm(body) : body), ...legs]
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -135,12 +133,12 @@ function rotateCCW(src: HTMLCanvasElement): HTMLCanvasElement {
 
 const cache = new Map<string, HTMLCanvasElement>()
 
-export function getSprite(id: LeaderId, pose: Pose): HTMLCanvasElement {
-  const key = `${id}:${pose}`
+export function getSprite(id: LeaderId, pose: Pose, armUp = false): HTMLCanvasElement {
+  const key = `${id}:${pose}${armUp ? ':up' : ''}`
   const hit = cache.get(key)
   if (hit) return hit
   const look = getLeader(id).look
-  const upright = paint(spriteRows(look, pose), palette(look))
+  const upright = paint(spriteRows(look, pose, armUp), palette(look))
   const sprite = pose === 'dead' ? rotateCCW(upright) : upright
   cache.set(key, sprite)
   return sprite
@@ -154,6 +152,52 @@ export function getHead(id: LeaderId): HTMLCanvasElement {
   const head = paint(look.head, palette(look))
   cache.set(key, head)
   return head
+}
+
+// ── 음식과 아이템 ─────────────────────────────────
+
+/** 그림 바깥으로 1칸 넓혀 색 테두리를 두른다 (아이템을 쓴 음식) */
+function withGlow(art: PixelArt, glow: string): PixelArt {
+  const w = art.rows[0].length
+  const at = (x: number, y: number) => art.rows[y]?.[x] ?? '.'
+  const rows: string[] = []
+  for (let y = -1; y <= art.rows.length; y++) {
+    let row = ''
+    for (let x = -1; x <= w; x++) {
+      const touches = [at(x - 1, y), at(x + 1, y), at(x, y - 1), at(x, y + 1)].some((c) => c !== '.')
+      row += at(x, y) !== '.' ? at(x, y) : touches ? '*' : '.'
+    }
+    rows.push(row)
+  }
+  return { rows, colors: { ...art.colors, '*': glow } }
+}
+
+const spins = new Map<string, HTMLCanvasElement[]>()
+
+/** 던지는 음식. 날아가면서 도는 네 방향(시계 반대 방향 90도씩)을 함께 준다. */
+export function getFoodSpin(id: LeaderId, item: ItemId | null = null): HTMLCanvasElement[] {
+  const key = `${id}:${item}`
+  const hit = spins.get(key)
+  if (hit) return hit
+  const art = item ? withGlow(FOODS[id], getItem(item).glow) : FOODS[id]
+  const frames = [paint(art.rows, art.colors)]
+  for (let i = 1; i < 4; i++) frames.push(rotateCCW(frames[i - 1]))
+  spins.set(key, frames)
+  return frames
+}
+
+export function getFood(id: LeaderId): HTMLCanvasElement {
+  return getFoodSpin(id)[0]
+}
+
+export function getItemIcon(id: ItemId): HTMLCanvasElement {
+  const key = `item:${id}`
+  const hit = cache.get(key)
+  if (hit) return hit
+  const { icon } = getItem(id)
+  const canvas = paint(icon.rows, icon.colors)
+  cache.set(key, canvas)
+  return canvas
 }
 
 // ── 국기 (12×9 도트) ──────────────────────────────
