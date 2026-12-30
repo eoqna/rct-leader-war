@@ -10,7 +10,7 @@ export function HowToScreen({ onBack }: { onBack: () => void }) {
       <header className="screen-head">
         <div>
           <h1 className="outlined">조작법</h1>
-          <p>키보드만 있으면 돼요.</p>
+          <p>PC 전용 게임이에요. 키보드만 있으면 돼요.</p>
         </div>
       </header>
 

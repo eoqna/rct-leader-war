@@ -24,6 +24,7 @@ export function Stage({ children }: { children: ReactNode }) {
       <div ref={ref} className="stage">
         {children}
       </div>
+      <p className="touch-notice">PC 전용 게임이에요. 컴퓨터에서 열어 주세요.</p>
     </div>
   )
 }

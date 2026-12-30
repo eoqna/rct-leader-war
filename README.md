@@ -6,7 +6,11 @@
 
 세계 정상들을 패러디한 캐릭터들이 자기 나라 음식을 던져 승부를 가리는 2D 도트 턴제 대전 게임이에요.
 턴마다 바뀌는 바람을 읽고 각도와 힘을 정해서, 음식이 떨어질 자리를 계산해 던지면 돼요.
-브라우저에서 바로 돌아가고, 게임 서버는 따로 필요 없어요.
+PC 브라우저에서 바로 돌아가고, 게임 서버는 따로 필요 없어요.
+
+**바로 하기**: https://eoqna.github.io/rct-leader-war/
+
+> **PC 전용이에요.** 키보드로만 조작하는 게임이라, 키보드가 없는 휴대폰이나 태블릿에서는 할 수 없어요.
 
 ## 주요 기능
 
@@ -59,7 +63,7 @@
 
 ## 시작하기
 
-Node.js 20.19 이상(또는 22.12 이상)이 필요해요.
+게임만 하려면 PC에서 위 주소를 열면 돼요. 내 컴퓨터에서 직접 실행하려면 Node.js 20.19 이상(또는 22.12 이상)이 필요해요.
 
 ```bash
 git clone https://github.com/eoqna/rct-leader-war.git
@@ -111,7 +115,7 @@ npm run dev
 두 사람이 **같은 주소의 게임 페이지**를 열어야 해요. 게임 데이터는 브라우저끼리 직접 주고받고(WebRTC), 처음 서로를 찾을 때만 [PeerJS](https://peerjs.com/)의 무료 공개 중계 서버를 써요.
 
 - **같은 와이파이**: `npm run dev -- --host`로 실행하면 터미널에 `Network` 주소(예: `http://192.168.0.10:5173`)가 나와요. 친구는 그 주소로 들어오면 돼요.
-- **인터넷 너머**: `npm run build`로 만든 `dist/` 폴더를 정적 호스팅(GitHub Pages, Netlify, Vercel 등)에 올리고, 둘 다 그 주소로 들어오면 돼요.
+- **인터넷 너머**: 둘 다 PC에서 https://eoqna.github.io/rct-leader-war/ 를 열면 돼요.
 - **혼자 시험해 보기**: 주소 끝에 `?net=local`을 붙이면(예: `http://localhost:5173/?net=local`) 같은 브라우저의 탭 두 개끼리 서버 없이 연결돼요.
 
 알아 둘 점:
@@ -120,9 +124,23 @@ npm run dev
 - 공개 중계 서버는 무료라서 가끔 느리거나 응답이 없을 수 있어요.
 - 회사망처럼 방화벽이 엄격한 곳에서는 브라우저끼리 직접 연결이 막힐 수 있어요(중계용 TURN 서버는 설정하지 않았어요).
 
+## 배포
+
+`main`에 푸시하면 GitHub Actions가 빌드해서 GitHub Pages에 자동으로 올려요(`.github/workflows/deploy.yml`). 진행 상황은 저장소의 Actions 탭에서 볼 수 있어요.
+
+다른 정적 호스팅(Netlify, Vercel 등)에 직접 올리려면 아래 명령으로 만든 `dist/` 폴더를 올리면 돼요.
+
+```bash
+npm run build -- --base=./
+```
+
+`--base=./`를 빼면 `https://주소/폴더/`처럼 하위 경로에 올렸을 때 파일을 찾지 못해 빈 화면이 나와요. GitHub Pages가 그런 경우예요.
+
 ## 프로젝트 구조
 
 ```
+.github/workflows/
+  deploy.yml        main에 푸시하면 GitHub Pages로 배포
 src/
   data/       정상 8명(이름, 대사, 도트), 던지는 음식, 난이도, 조사 처리
   game/       물리, 지형, 아이템, 섬 붕괴, 컴퓨터 AI, 도트 그리기, 효과음 (React 없이 순수 TypeScript)

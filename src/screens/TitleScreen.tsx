@@ -80,7 +80,7 @@ export function TitleScreen({ canContinue, onContinue, onNewStory, onOnline, onH
         ))}
       </div>
 
-      <p className="title-hint">← → 로 고르고 Enter로 정해요</p>
+      <p className="title-hint">PC 전용 게임이에요. ← → 로 고르고 Enter로 정해요</p>
       <div className="title-foot">
         <PixelButton
           ref={item(sound)}
